@@ -1,147 +1,55 @@
-# Boron–Lithium pH Calculator
+# Boron–Lithium Aqueous Equilibrium and pH Model
 
-Python-model voor de berekening van de pH van een waterige boorzuur-lithiumoplossing bij opgegeven temperatuur en druk.
+A Python command-line model that estimates the equilibrium composition and pH of a boron–lithium aqueous solution from boron concentration, lithium concentration, temperature and pressure.
 
-> **Status:** onderzoeksmodel. Controleer de geldigheidsgebieden van de evenwichtsvergelijkingen en de activiteitscorrectie voordat resultaten voor operationele beslissingen worden gebruikt.
+## Features
+- Computes water density, ionization constant (`Kw`/`pKw`) and dielectric constant using the `iapws` package.
+- Calculates temperature- and density-dependent equilibrium constants for borate and lithium-containing species.
+- Solves boron mass balance and electroneutrality with `scipy.optimize.fsolve`.
+- Applies a limiting-law Debye–Hückel activity correction to the hydrogen-ion concentration to report an activity-based pH.
 
-## Functionaliteit
+## Project files
+- `main.py`: command-line inputs, calculation sequence and printed results.
+- `berekeningen.py`: unit conversions, water properties and equilibrium-constant correlations.
+- `model.py`: equilibrium equations, numerical solver and activity correction.
 
-- Berekent waterdichtheid, ionenproduct van water en diëlektrische constante met de `iapws`-bibliotheek.
-- Berekent temperatuur- en dichtheidsafhankelijke evenwichtsconstanten voor boor- en lithiumsoorten.
-- Lost boormassabalans en elektrische ladingsbalans numeriek op met `scipy.optimize.fsolve`.
-- Berekent een initiële pH en een pH met Debye–Hückel-activiteitscorrectie.
-- Bevat een apart script voor het fitten van evenwichtsparameters aan meetgegevens.
+> The supplied files were named `main (7).py`, `berekeningen (6).py` and `model (6).py`. Rename them as shown above before running, because the imports expect `berekeningen` and `model`.
 
-## Projectstructuur
-
-```text
-.
-├── main.py           # Command-line invoer en pH-berekening
-├── berekeningen.py   # Watereigenschappen en evenwichtsconstanten
-├── model.py          # Chemische balansen, solver en activiteitscorrectie
-├── fit.py            # Parameterfit aan meetgegevens
-└── README.md         # Deze documentatie
-```
-
-**Let op:** de aangeleverde bestanden `main (7).py`, `model (6).py` en `berekeningen (6).py` moeten voor gebruik onder bovenstaande modulebestandsnamen worden opgeslagen. De imports in de code verwachten `main.py`, `model.py` en `berekeningen.py`.
-
-## Vereisten
-
-- Python 3
-- `numpy`
-- `scipy`
-- `iapws`
-- Aanvullende afhankelijkheden en gegevensbestanden voor `fit.py` volgens de imports en bestandspaden in dat script.
-
-## Installatie
-
-Maak optioneel een virtuele omgeving en installeer de benodigde bibliotheken:
+## Requirements
+Python 3 with `numpy`, `scipy` and `iapws` installed.
 
 ```bash
-python -m venv .venv
-# Linux/macOS:
-source .venv/bin/activate
-# Windows PowerShell:
-# .venv\Scripts\Activate.ps1
 pip install numpy scipy iapws
-```
-
-## Gebruik
-
-Start de interactieve berekening:
-
-```bash
 python main.py
 ```
 
-Het programma vraagt achtereenvolgens om:
+## Inputs
+| Prompt | Unit | Interpretation |
+| --- | --- | --- |
+| Boor | mg/L | Boron input used by the concentration conversion |
+| Lithium | mg/L | Lithium input used by the concentration conversion |
+| Temperatuur | °C | Converted internally to kelvin |
+| Druk | bar | Converted internally to MPa for IAPWS97 |
 
-| Invoer | Eenheid | Beschrijving |
-|---|---|---|
-| Boor | mg/L | Totale boorconcentratie volgens de invoerdefinitie van het model |
-| Lithium | mg/L | Totale lithiumconcentratie volgens de invoerdefinitie van het model |
-| Temperatuur | °C | Watertemperatuur |
-| Druk | bar | Absolute druk, aangenomen dat de invoer absolute druk betreft |
+**Important:** The concentration conversions divide by fixed values of `61.83` and `23.95`, respectively. Confirm that these divisors correspond to the chemical basis and analytical reporting convention of your inputs before interpreting results.
 
-De druk wordt intern door 10 gedeeld om van bar naar MPa om te rekenen voor IAPWS97.
+## Calculation workflow
+1. Read the four inputs and convert pressure from bar to MPa.
+2. Use IAPWS97 to obtain water density; evaluate `pKw`, `Kw` and relative permittivity with IAPWS package functions.
+3. Convert input concentrations using the implemented formulas and water density.
+4. Calculate `Kb11`, `Kb21`, `Kb31`, `KLiB` and `KLiOH` from temperature and density correlations.
+5. Solve for hydroxide and boric-acid concentrations using boron balance and charge balance; derive other species from equilibrium relations.
+6. Calculate ionic strength and a single Debye–Hückel coefficient, then report `pH = -log10(H × γ)` and the uncorrected `-log10(H)`.
 
-### Uitvoer
+## Outputs
+The console prints water properties, five equilibrium constants, the activity coefficient (`γ`), the Debye–Hückel parameter (`A`), ionic strength (`I`), hydroxide and boric-acid concentrations, and corrected and uncorrected pH.
 
-De command-line-uitvoer toont onder andere:
+## Assumptions and limitations
+- The equilibrium model includes `H+`, `OH-`, free lithium, boric acid, monoborate, diborate, triborate and lithium complexes in its equations. Lithium hydroxide complexation enters the lithium balance; its concentration is not separately printed.
+- The activity correction uses the Debye–Hückel limiting-law form with one common coefficient and no iterative activity-based re-solution of the equilibrium balances. This approximation may be inadequate at higher ionic strengths.
+- `fsolve` uses a fixed initial guess and the code does not check solver convergence or reject negative/unphysical concentrations.
+- The validity ranges and original literature sources for the equilibrium-constant correlations are not documented in these three files and should be established before quantitative use.
+- No Excel-file loading appears in the three supplied scripts. If a spreadsheet is used upstream for fitting or selecting coefficients, document that separately once provided.
 
-- Waterdichtheid (`g/cm³`), `pKw`, `Kw` en diëlektrische constante.
-- `Kb11`, `Kb21`, `Kb31`, `KLiB` en `KLiOH`.
-- Berekende hydroxide- en boorzuurconcentratie.
-- Initiële pH en activiteitsgecorrigeerde pH.
-
-## Rekenmethode
-
-1. **Watereigenschappen:** bereken dichtheid, `Kw`, `pKw` en diëlektrische constante uit temperatuur en druk.
-2. **Concentraties:** zet de opgegeven boor- en lithiumconcentraties om naar de concentratiebasis van het model.
-3. **Evenwichten:** bereken `Kb11`, `Kb21`, `Kb31`, `KLiB` en `KLiOH` als functie van temperatuur en dichtheid.
-4. **Chemische balans:** los gelijktijdig de boormassabalans en ladingsbalans op. De primaire onbekenden zijn `[OH⁻]` en `[B(OH)₃]`.
-5. **pH:** bepaal `[H⁺] = Kw / [OH⁻]` en vervolgens de initiële pH.
-6. **Activiteit:** bereken een Debye–Hückel-coëfficiënt `γ` en corrigeer de pH.
-
-De pH-berekening is:
-
-```text
-pH_initieel = -log10([H+])
-pH          = -log10(gamma * [H+])
-```
-
-## Modules en functies
-
-### `berekeningen.py`
-
-| Functie | Doel |
-|---|---|
-| `t_kelvin` | Zet °C om naar K |
-| `water_eigenschappen` | Berekent dichtheid, `Kw`, `pKw` en diëlektrische constante |
-| `c_boor`, `c_lithium` | Rekent invoerconcentraties om |
-| `calc_Kb11`, `calc_Kb21`, `calc_Kb31` | Berekent boorevenwichtsconstanten |
-| `calc_KLiB`, `calc_KLiOH` | Berekent lithiumgerelateerde evenwichtsconstanten |
-
-### `model.py`
-
-| Functie | Doel |
-|---|---|
-| `balans` | Berekent residuen van boormassabalans en ladingsbalans |
-| `solver` | Lost de balansen op en retourneert soortconcentraties |
-| `debye_huckel` | Berekent ionsterkte en activiteitscoëfficiënt |
-
-### `main.py`
-
-`main()` leest de invoer, roept de rekenfuncties aan en drukt de resultaten af.
-
-### `fit.py`
-
-Bevat de afzonderlijke workflow voor het vergelijken van berekende en gemeten pH en het aanpassen van modelparameters. Leg de gebruikte dataset, bestandslocaties, fitinstellingen en beoordelingscriteria vast voordat deze workflow reproduceerbaar kan worden uitgevoerd.
-
-## Beperkingen en aandachtspunten
-
-- De gebruikte Debye–Hückel-benadering is niet zonder meer geschikt voor iedere ionsterkte of temperatuur.
-- Controleer of de evenwichtsconstanten op activiteiten of concentraties zijn gebaseerd; dit is essentieel voor thermodynamische consistentie.
-- `fsolve` gebruikt vaste startwaarden en de huidige `solver` controleert niet expliciet de convergentiestatus of fysisch toegestane concentraties.
-- Het model houdt alleen rekening met de soorten die expliciet in de vergelijkingen zijn opgenomen.
-- De wetenschappelijke bronnen en geldigheidsgebieden van de empirische constanten moeten nog worden toegevoegd.
-
-## Validatie
-
-Aanbevolen controles voor een reproduceerbare validatie:
-
-- Massabalans en ladingsbalans na convergentie.
-- Positiviteit en eindigheid van alle berekende concentraties.
-- Vergelijking met onafhankelijke pH-meetgegevens.
-- Gevoeligheid voor temperatuur, druk, boor en lithium.
-- Vergelijking van resultaten vóór en na parameterfit.
-
-## Referenties
-
-- IAPWS-IF97 en de IAPWS-formuleringen gebruikt via de Python-bibliotheek `iapws`.
-- Oorspronkelijke literatuur voor `Kb11`, `Kb21`, `Kb31`, `KLiB` en `KLiOH`: **nog in te vullen**.
-- Referentie voor de gebruikte Debye–Hückel-benadering: **nog in te vullen**.
-
-## Licentie
-
-Nog niet vastgesteld. Voeg een `LICENSE`-bestand toe voordat het project openbaar wordt gedeeld.
+## Reproducibility
+Record the Python/package versions, the four inputs, the source and validity range of the fitted equilibrium correlations, and any external spreadsheet used to obtain coefficients.
